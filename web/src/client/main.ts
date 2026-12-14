@@ -14,6 +14,7 @@ import { createMic } from './mic';
 import { setupPointer } from './pointer';
 import { createResize } from './resize';
 import { setupToolbar } from './toolbar';
+import { setupTouchKeyboard } from './touch-keyboard';
 import { createVideo } from './video';
 import { createZoom } from './zoom';
 
@@ -108,9 +109,19 @@ function main() {
 		audio.start();
 		clipboard.flush();
 	};
-	const pointer = setupPointer(app, zoom, onInteract);
-	setupKeyboard(app, clipboard, onInteract);
-	const updateDisplays = setupToolbar(app, video.layout, pointer.setTrackpad);
+	const keys = setupKeyboard(app, clipboard, onInteract);
+	// Android can report a fine pointer even when the screen accepts touch.
+	const touch =
+		matchMedia('(pointer: coarse)').matches ||
+		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
+	const mobile = touch ? setupTouchKeyboard(app, keys) : undefined;
+	const pointer = setupPointer(app, zoom, onInteract, mobile);
+	const updateDisplays = setupToolbar(
+		app,
+		video.layout,
+		pointer.setTrackpad,
+		touch
+	);
 	const files = createFiles(app);
 	const mic = createMic(app);
 	const resize = createResize(app);
@@ -121,6 +132,7 @@ function main() {
 		app.tools.classList.toggle('read-only', app.readOnly);
 		mic.setup(!!hello?.mic && !app.readOnly);
 		updateDisplays(hello?.displays);
+		mobile?.update();
 	}
 
 	kernel.listen((lock) => {
@@ -183,6 +195,7 @@ function main() {
 			case 'status':
 				if (m.s === 'closed') {
 					app.desk.w = 0;
+					mobile?.update();
 					mic.stop();
 					statusEl.style.display = '';
 					kernel.closed();

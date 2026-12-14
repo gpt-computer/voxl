@@ -12,10 +12,10 @@ const TRACKPAD_KEY = 'voxl-trackpad';
 export function setupToolbar(
 	app: App,
 	onFullscreenChange: () => void,
-	onTrackpad: (on: boolean) => void
+	onTrackpad: (on: boolean) => void,
+	touch: boolean
 ) {
 	const { tools, kbd } = app;
-	const kbBtn = el<HTMLButtonElement>('kb-btn');
 	const tpBtn = el<HTMLButtonElement>('tp-btn');
 	const fsBtn = el<HTMLButtonElement>('fs-btn');
 	const picker = el('display-picker');
@@ -121,10 +121,6 @@ export function setupToolbar(
 		if (ms) hideTimer = setTimeout(() => tools.classList.remove('show'), ms);
 	}
 	// Touch devices keep the toolbar visible; mice reveal it near the top edge.
-	// Android can report a fine pointer even when the screen accepts touch.
-	const touch =
-		matchMedia('(pointer: coarse)').matches ||
-		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
 	if (touch) {
 		tools.classList.add('touch');
 		show(0);
@@ -140,22 +136,6 @@ export function setupToolbar(
 	// Clicks on the toolbar must not reach the desktop surface underneath.
 	for (const b of tools.querySelectorAll('button, [role="listbox"]'))
 		b.addEventListener('pointerdown', (e) => e.stopPropagation());
-
-	// Whether the keyboard was up when the button was pressed, before the press moved focus.
-	let kbUp = false;
-	kbBtn.addEventListener('pointerdown', () => {
-		kbUp = document.activeElement === kbd && !!kbd.dataset.soft;
-	});
-	kbBtn.addEventListener('click', () => {
-		if (kbUp) {
-			kbUp = false;
-			kbd.blur();
-			delete kbd.dataset.soft;
-		} else {
-			kbd.dataset.soft = '1';
-			kbd.focus({ preventScroll: true });
-		}
-	});
 
 	// Trackpad mode: only touch devices show its button, and read-only viewers send
 	// no input to move a cursor with.

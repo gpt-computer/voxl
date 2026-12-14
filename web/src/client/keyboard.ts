@@ -1,8 +1,10 @@
 // Keyboard, IME and paste input. Keys are sent as X keysyms; the server maps them to
 // keycodes, so the browser's layout decides what each key types.
 import { Bin, cmd } from '../protocol';
+import { el } from './app';
 import type { App } from './app';
 import type { Clipboard } from './clipboard';
+import { compositionEdit } from './composition';
 
 const NAMED: Record<string, number> = {
 	Backspace: 0xff08,
@@ -99,14 +101,31 @@ export function setupKeyboard(
 		ks: number;
 		timer: ReturnType<typeof setTimeout>;
 	} | null = null;
-	const press = (code: string, ks: number) => {
-		down.set(code, ks);
-		send(cmd.key(ks, true));
-	};
-	const tap = (ks: number) => {
+	const ctrl = el('ctrl-btn');
+	const latched = () => ctrl.getAttribute('aria-pressed') === 'true';
+	const clearCtrl = () => ctrl.setAttribute('aria-pressed', 'false');
+	const tap = (ks: number, modifier = latched() ? XK_CONTROL_L : 0) => {
+		if (modifier) send(cmd.key(modifier, true));
 		send(cmd.key(ks, true));
 		send(cmd.key(ks, false));
+		if (modifier) {
+			send(cmd.key(modifier, false));
+			clearCtrl();
+		}
 	};
+	function press(code: string, ks: number) {
+		if (latched()) return tap(ks);
+		down.set(code, ks);
+		send(cmd.key(ks, true));
+	}
+	function shortcut(key: string) {
+		resetComposition();
+		if (key === 'Control')
+			ctrl.setAttribute('aria-pressed', String(!latched()));
+		else if (key === 'Copy')
+			tap(0x63, app.remoteMac ? XK_SUPER_L : XK_CONTROL_L);
+		else if (NAMED[key]) tap(NAMED[key]);
+	}
 	function release(code: string) {
 		const ks = down.get(code);
 		if (ks === undefined) return;
@@ -115,6 +134,7 @@ export function setupKeyboard(
 	}
 	function releaseAll() {
 		down.clear();
+		clearCtrl();
 		send(cmd.releaseAll);
 	}
 	function flushPaste() {
@@ -196,13 +216,33 @@ export function setupKeyboard(
 		for (const ch of text)
 			tap(ch === '\n' ? XK_RETURN : charKeysym(ch.codePointAt(0)!));
 	}
-	kbd.addEventListener('compositionend', (e) => {
-		if (e.data) typeText(e.data);
+	let composing: string | undefined;
+	function resetComposition() {
+		composing = undefined;
 		kbd.value = '';
+	}
+	function updateComposition(text: string) {
+		if (composing === undefined) return;
+		const edit = compositionEdit(composing, text);
+		for (let i = 0; i < edit.backspaces; i++) tap(XK_BACKSPACE);
+		typeText(edit.text);
+		composing = text;
+	}
+	kbd.addEventListener('compositionstart', () => {
+		composing = '';
+	});
+	kbd.addEventListener('compositionend', (e) => {
+		if (kbd.dataset.soft) updateComposition(e.data);
+		else if (e.data) typeText(e.data);
+		resetComposition();
 	});
 	kbd.addEventListener('input', (e) => {
 		const ie = e as InputEvent;
-		if (ie.isComposing) return;
+		if (ie.isComposing) {
+			if (kbd.dataset.soft && ie.inputType === 'insertCompositionText')
+				updateComposition(ie.data ?? '');
+			return;
+		}
 		// On-screen keyboards often deliver text and edits only as input events.
 		if (ie.inputType === 'insertText' && ie.data) typeText(ie.data);
 		else if (ie.inputType === 'deleteContentBackward') tap(XK_BACKSPACE);
@@ -215,8 +255,7 @@ export function setupKeyboard(
 		kbd.value = '';
 	});
 	window.addEventListener('blur', releaseAll);
-	// A finger on the desktop must not raise the on-screen keyboard: only the toolbar's
-	// keyboard button does (it sets kbd.dataset.soft). Mice and pens still focus it.
+	// Touch taps and the toolbar opt into the soft keyboard. Swipes never do.
 	let lastTouch = false;
 	surface.addEventListener(
 		'pointerdown',
@@ -237,22 +276,7 @@ export function setupKeyboard(
 	surface.addEventListener('touchend', (e) => {
 		if (document.activeElement === kbd) e.preventDefault();
 	});
-	// Closed some other way (its own hide key, a tap outside the page): stay closed until
-	// the button raises it again, rather than coming back on the next touch.
-	kbd.addEventListener('blur', (e) => {
-		if (!(lastTouch && e.relatedTarget === surface)) delete kbd.dataset.soft;
-	});
-	// Android's back key hides the keyboard but leaves kbd focused: notice the visual
-	// viewport growing back, and let go of it.
-	const vv = window.visualViewport;
-	let keyboardUp = false;
-	vv?.addEventListener('resize', () => {
-		const up = window.innerHeight - vv.height * vv.scale > 120;
-		if (keyboardUp && !up && document.activeElement === kbd && kbd.dataset.soft)
-			kbd.blur();
-		keyboardUp = up;
-	});
 	if (!app.inIframe) kbd.focus({ preventScroll: true });
 
-	return { releaseAll };
+	return { releaseAll, shortcut, clearCtrl, resetComposition };
 }
