@@ -222,6 +222,9 @@ export function setupKeyboard(
 		'pointerdown',
 		(e) => {
 			lastTouch = e.pointerType === 'touch';
+			// Android can open the keyboard on the first swipe if startup focused kbd.
+			if (lastTouch && document.activeElement === kbd && !kbd.dataset.soft)
+				surface.focus({ preventScroll: true });
 		},
 		{ capture: true }
 	);

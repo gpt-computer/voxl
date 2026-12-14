@@ -121,7 +121,10 @@ export function setupToolbar(
 		if (ms) hideTimer = setTimeout(() => tools.classList.remove('show'), ms);
 	}
 	// Touch devices keep the toolbar visible; mice reveal it near the top edge.
-	const touch = matchMedia('(pointer: coarse)').matches;
+	// Android can report a fine pointer even when the screen accepts touch.
+	const touch =
+		matchMedia('(pointer: coarse)').matches ||
+		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
 	if (touch) {
 		tools.classList.add('touch');
 		show(0);
