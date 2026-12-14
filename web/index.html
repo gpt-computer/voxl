@@ -172,6 +172,9 @@
 				box-shadow:
 					0 20px 25px -5px rgba(0, 0, 0, 0.1),
 					0 8px 10px -6px rgba(0, 0, 0, 0.1);
+			}
+			/* Blurring the persistent touch toolbar can corrupt the video behind it on Android. */
+			#tools:not(.touch) {
 				backdrop-filter: blur(30px);
 				-webkit-backdrop-filter: blur(30px);
 			}
