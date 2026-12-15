@@ -110,7 +110,7 @@ function main() {
 		clipboard.flush();
 	};
 	const keys = setupKeyboard(app, clipboard, onInteract);
-	// Android can report a fine pointer even when the screen accepts touch.
+	// Chrome 113 on the Android 14 emulator reported a fine pointer despite touch support.
 	const touch =
 		matchMedia('(pointer: coarse)').matches ||
 		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
