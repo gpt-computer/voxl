@@ -12,8 +12,7 @@ const TRACKPAD_KEY = 'voxl-trackpad';
 export function setupToolbar(
 	app: App,
 	onFullscreenChange: () => void,
-	onTrackpad: (on: boolean) => void,
-	touch: boolean
+	onTrackpad: (on: boolean) => void
 ) {
 	const { tools, kbd } = app;
 	const tpBtn = el<HTMLButtonElement>('tp-btn');
@@ -39,8 +38,7 @@ export function setupToolbar(
 		displayBtn.setAttribute('aria-expanded', 'false');
 		tools.classList.remove('menu-open');
 		// Keys go to the desktop again; touch devices skip this to keep the soft keyboard closed.
-		if (toDesktop && !tools.classList.contains('touch'))
-			kbd.focus({ preventScroll: true });
+		if (toDesktop && !app.isTouch) kbd.focus({ preventScroll: true });
 	}
 	function pick(option: HTMLElement) {
 		const id = Number(option.dataset.id);
@@ -121,7 +119,7 @@ export function setupToolbar(
 		if (ms) hideTimer = setTimeout(() => tools.classList.remove('show'), ms);
 	}
 	// Touch devices keep the toolbar visible; mice reveal it near the top edge.
-	if (touch) {
+	if (app.isTouch) {
 		tools.classList.add('touch');
 		show(0);
 	} else
@@ -144,7 +142,7 @@ export function setupToolbar(
 		trackpad = localStorage.getItem(TRACKPAD_KEY) === '1';
 	} catch {}
 	function applyTrackpad() {
-		const on = trackpad && touch && !app.readOnly;
+		const on = trackpad && app.isTouch && !app.readOnly;
 		tpBtn.classList.toggle('on', on);
 		tpBtn.setAttribute('aria-pressed', String(on));
 		onTrackpad(on);

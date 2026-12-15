@@ -211,6 +211,21 @@ export function setupKeyboard(
 			.finally(flushPaste);
 	});
 
+	// Startup and hardware keyboard focus don't request the on-screen keyboard.
+	let soft = false;
+	function focusSoft() {
+		soft = true;
+		kbd.focus({ preventScroll: true });
+		return document.activeElement === kbd;
+	}
+	function blurSoft() {
+		clearCtrl();
+		resetComposition();
+		if (!soft) return;
+		soft = false;
+		kbd.blur();
+	}
+
 	// Text that arrives without usable keydowns (IME, dead-key composition, mobile
 	// keyboards, insertText) is typed as individual keysyms.
 	function typeText(text: string) {
@@ -233,14 +248,14 @@ export function setupKeyboard(
 		composing = '';
 	});
 	kbd.addEventListener('compositionend', (e) => {
-		if (kbd.dataset.soft) updateComposition(e.data);
+		if (soft) updateComposition(e.data);
 		else if (e.data) typeText(e.data);
 		resetComposition();
 	});
 	kbd.addEventListener('input', (e) => {
 		const ie = e as InputEvent;
 		if (ie.isComposing) {
-			if (kbd.dataset.soft && ie.inputType === 'insertCompositionText')
+			if (soft && ie.inputType === 'insertCompositionText')
 				updateComposition(ie.data ?? '');
 			return;
 		}
@@ -263,13 +278,13 @@ export function setupKeyboard(
 		(e) => {
 			lastTouch = e.pointerType === 'touch';
 			// Android can open the keyboard on the first swipe if startup focused kbd.
-			if (lastTouch && document.activeElement === kbd && !kbd.dataset.soft)
+			if (lastTouch && document.activeElement === kbd && !soft)
 				surface.focus({ preventScroll: true });
 		},
 		{ capture: true }
 	);
 	surface.addEventListener('focus', () => {
-		if (lastTouch && !kbd.dataset.soft) return;
+		if (lastTouch && !soft) return;
 		kbd.focus({ preventScroll: true });
 	});
 	// While it's up, a tap on the desktop must not take focus from kbd, or the keyboard
@@ -279,5 +294,5 @@ export function setupKeyboard(
 	});
 	if (!app.inIframe) kbd.focus({ preventScroll: true });
 
-	return { releaseAll, shortcut, clearCtrl, resetComposition };
+	return { releaseAll, shortcut, focusSoft, blurSoft, resetComposition };
 }

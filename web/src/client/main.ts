@@ -86,6 +86,10 @@ function main() {
 		kbd: el<HTMLTextAreaElement>('kbd'),
 		tools: el('tools'),
 		isMac: /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent),
+		// Chrome 113 on the Android 14 emulator reported a fine pointer despite touch support.
+		isTouch:
+			matchMedia('(pointer: coarse)').matches ||
+			(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches),
 		remoteMac: false,
 		readOnly: locked,
 		inIframe: window !== window.top,
@@ -110,18 +114,9 @@ function main() {
 		clipboard.flush();
 	};
 	const keys = setupKeyboard(app, clipboard, onInteract);
-	// Chrome 113 on the Android 14 emulator reported a fine pointer despite touch support.
-	const touch =
-		matchMedia('(pointer: coarse)').matches ||
-		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
-	const mobile = touch ? setupTouchKeyboard(app, keys) : undefined;
+	const mobile = app.isTouch ? setupTouchKeyboard(app, keys) : undefined;
 	const pointer = setupPointer(app, zoom, onInteract, mobile);
-	const updateDisplays = setupToolbar(
-		app,
-		video.layout,
-		pointer.setTrackpad,
-		touch
-	);
+	const updateDisplays = setupToolbar(app, video.layout, pointer.setTrackpad);
 	const files = createFiles(app);
 	const mic = createMic(app);
 	const resize = createResize(app);

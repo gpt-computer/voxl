@@ -50,9 +50,7 @@ export function setupTouchKeyboard(
 		kbd.inputMode = inputMode(field);
 		kbd.enterKeyHint =
 			field?.enterKeyHint || (field?.type === 'search' ? 'search' : '');
-		kbd.dataset.soft = '1';
-		kbd.focus({ preventScroll: true });
-		if (document.activeElement !== kbd) return close();
+		if (!keys.focusSoft()) return close();
 		row.hidden = false;
 		tools.hidden = true;
 		layout();
@@ -64,16 +62,11 @@ export function setupTouchKeyboard(
 	function close() {
 		cancelTap();
 		keyboardUp = false;
-		keys.clearCtrl();
-		keys.resetComposition();
 		row.hidden = true;
 		tools.hidden = false;
 		shift = 0;
 		surface.style.top = '';
-		if (kbd.dataset.soft) {
-			delete kbd.dataset.soft;
-			kbd.blur();
-		}
+		keys.blurSoft();
 	}
 	function resize() {
 		if (row.hidden) return;
