@@ -77,6 +77,15 @@
 				justify-content: center;
 				-webkit-font-smoothing: antialiased;
 			}
+			/* A long press selects on the remote desktop, not in Safari's viewer. */
+			#surface,
+			#pad,
+			#tools,
+			#touch-keys {
+				user-select: none;
+				-webkit-user-select: none;
+				-webkit-touch-callout: none;
+			}
 			#surface {
 				position: relative;
 				outline: none;

@@ -46,3 +46,43 @@ test('a composing word is sent incrementally without repeating its final commit'
 	});
 	assert.deepEqual(compositionEdit('qa', ''), { backspaces: 2, text: '' });
 });
+
+test('Copy begins the write during the tap and resolves it with the next update', async (t) => {
+	const { createClipboard } = await import('../web/src/client/clipboard.ts');
+	let payload;
+	let writes = 0;
+	const define = (obj, name, value) => {
+		const previous = Object.getOwnPropertyDescriptor(obj, name);
+		Object.defineProperty(obj, name, { configurable: true, value });
+		t.after(() => {
+			if (previous) Object.defineProperty(obj, name, previous);
+			else delete obj[name];
+		});
+	};
+	define(
+		globalThis,
+		'window',
+		Object.assign(new EventTarget(), { setTimeout })
+	);
+	define(globalThis, 'ClipboardItem', function ClipboardItem(data) {
+		this.data = data;
+	});
+	define(navigator, 'clipboard', {
+		async write([item]) {
+			writes++;
+			payload = item.data['text/plain'];
+			await payload;
+		},
+		async writeText() {
+			writes++;
+		},
+	});
+	const clipboard = createClipboard({ inIframe: false });
+	const writing = clipboard.prepareCopy();
+	assert.equal(writes, 1);
+	clipboard.onRemoteText('selected word');
+	await writing;
+	assert.equal(await (await payload).text(), 'selected word');
+	clipboard.flush();
+	assert.equal(writes, 1);
+});

@@ -122,9 +122,10 @@ export function setupKeyboard(
 		resetComposition();
 		if (key === 'Control')
 			ctrl.setAttribute('aria-pressed', String(!latched()));
-		else if (key === 'Copy')
+		else if (key === 'Copy') {
+			void clipboard.prepareCopy();
 			tap(0x63, app.remoteMac ? XK_SUPER_L : XK_CONTROL_L);
-		else if (NAMED[key]) tap(NAMED[key]);
+		} else if (NAMED[key]) tap(NAMED[key]);
 	}
 	function release(code: string) {
 		const ks = down.get(code);
