@@ -378,6 +378,14 @@ localhost:
 
 Phones and tablets get touch input (tap to click, swipe to scroll, long press to right
 click, long press then move to drag or select, pinch to zoom) and an on-screen keyboard.
+Tap Reset to fit the desktop again after zooming. Copy sends the remote copy shortcut
+after a selection. Clipboard transfer depends on browser permissions.
+
+Use the toolbar's keyboard button to type. When the live view supplies remote field
+information, tapping a text field also opens the keyboard and keeps the field in view.
+Set `?tapKeyboard=off` for manual control or `?tapKeyboard=always` to open it on every
+tap. The row above the keyboard has Esc, Tab, arrows and a Ctrl key for the next key.
+
 The toolbar's trackpad button switches to trackpad mode, which works like a laptop's
 trackpad: one finger moves a cursor from where it is (farther the faster it moves), a
 tap clicks and a two-finger tap right clicks where the cursor is, and press and hold,

@@ -33,6 +33,9 @@ const MIN_FLING = 0.02;
 const FLING_WINDOW = 100;
 
 interface Hooks {
+	begin(): void;
+	tap(): void;
+	selection(): void;
 	/** Move the remote pointer to a client (CSS pixel) position. */
 	moveTo(x: number, y: number): void;
 	/** Trackpad mode: move the remote pointer by (dx, dy) desktop pixels. */
@@ -140,6 +143,7 @@ export function createTouch(app: App, hooks: Hooks) {
 	}
 
 	function down(e: PointerEvent) {
+		hooks.begin();
 		stopFling();
 		try {
 			app.surface.setPointerCapture(e.pointerId);
@@ -230,16 +234,18 @@ export function createTouch(app: App, hooks: Hooks) {
 				// The cursor stays put between taps, so double-taps double-click.
 				hooks.point();
 				click(1);
+				hooks.tap();
 			} else {
 				const now = performance.now();
-				const at =
+				const double =
 					now - lastTap.t < MULTI_TAP_MS &&
-					Math.hypot(start.x - lastTap.x, start.y - lastTap.y) < MULTI_TAP_PX
-						? lastTap
-						: start;
+					Math.hypot(start.x - lastTap.x, start.y - lastTap.y) < MULTI_TAP_PX;
+				const at = double ? lastTap : start;
 				lastTap = { x: at.x, y: at.y, t: now };
 				hooks.moveTo(at.x, at.y);
 				click(1);
+				hooks.tap();
+				if (double) hooks.selection();
 			}
 			mode = 'done';
 		} else if (mode === 'hold') {
@@ -247,7 +253,9 @@ export function createTouch(app: App, hooks: Hooks) {
 			click(3);
 			mode = 'done';
 		} else if (mode === 'drag') {
+			if (!trackpad) hooks.moveTo(e.clientX, e.clientY);
 			send(cmd.button(1, false));
+			hooks.selection();
 			mode = 'done';
 		} else if (mode === 'move') mode = 'done';
 		else if (
