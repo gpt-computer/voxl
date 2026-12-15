@@ -121,7 +121,7 @@ export function setupToolbar(
 		if (ms) hideTimer = setTimeout(() => tools.classList.remove('show'), ms);
 	}
 	// Touch devices keep the toolbar visible; mice reveal it near the top edge.
-	// Android can report a fine pointer even when the screen accepts touch.
+	// Chrome 113 on the Android 14 emulator reported a fine pointer despite touch support.
 	const touch =
 		matchMedia('(pointer: coarse)').matches ||
 		(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
