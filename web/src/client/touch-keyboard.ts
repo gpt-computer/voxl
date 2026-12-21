@@ -4,6 +4,10 @@ import { fieldAt, inputMode, keyboardShift } from './field';
 import type { Field, Focus } from './field';
 import type { setupKeyboard } from './keyboard';
 
+/** Embedded: how much of the desktop below the field to show above the key row (CSS px).
+ * A phone on its side has no room for any. */
+const BELOW_FIELD = 40;
+
 export function setupTouchKeyboard(
 	app: App,
 	keys: ReturnType<typeof setupKeyboard>
@@ -25,23 +29,34 @@ export function setupTouchKeyboard(
 	let copyTimer = 0;
 	let keyboardUp = false;
 
-	function layout() {
+	function layout(field = state?.pageFocused ? state.focus : null) {
 		if (row.hidden) return;
 		const top = viewport?.offsetTop ?? 0;
 		const bottom = top + (viewport?.height ?? innerHeight) - row.offsetHeight;
 		row.style.top = `${bottom}px`;
 		const box = surface.getBoundingClientRect();
-		const r = state?.pageFocused && state.focus?.rect;
+		const r = field?.rect;
 		const scale = box.height / (state?.screen?.h || desk.h);
-		// Move the whole desktop into view if it fits. Otherwise keep the field
-		// (or, without a focus report, the most recent tap) above the controls.
-		let y = box.top - shift;
-		let height = box.height;
-		if (height > bottom - top) {
-			y += r ? r.y * scale : anchor * box.height;
-			height = r ? r.h * scale : 0;
-		}
-		shift = keyboardShift(top, bottom, y, height);
+		// The field or, without a focus report, the most recent tap.
+		const y = box.top - shift + (r ? r.y * scale : anchor * box.height);
+		const height = r ? r.h * scale : 0;
+		if (app.inIframe) {
+			// A frame can't see the keyboard, but the browser scrolls the embedding page
+			// to the focused element as it opens. Bring the field down to the key row,
+			// with some of the desktop below it, and put kbd over both.
+			const rest = box.top - shift + box.height - y - height;
+			const room = bottom - top - height;
+			const below =
+				screen.width > screen.height
+					? 0
+					: Math.max(0, Math.min(BELOW_FIELD, rest, room));
+			shift = bottom - below - height - y;
+			kbd.style.top = `${y + shift}px`;
+			kbd.style.height = `${height + below + row.offsetHeight}px`;
+		} else if (box.height > bottom - top)
+			// Too tall to show whole: keep the field above the controls.
+			shift = keyboardShift(top, bottom, y, height);
+		else shift = keyboardShift(top, bottom, box.top - shift, box.height);
 		surface.style.top = `${shift}px`;
 	}
 
@@ -50,10 +65,11 @@ export function setupTouchKeyboard(
 		kbd.inputMode = inputMode(field);
 		kbd.enterKeyHint =
 			field?.enterKeyHint || (field?.type === 'search' ? 'search' : '');
-		if (!keys.focusSoft()) return close();
 		row.hidden = false;
 		tools.hidden = true;
-		layout();
+		// Before focusing: focus is what makes the browser scroll to kbd.
+		layout(field);
+		if (!keys.focusSoft()) close();
 	}
 	function cancelTap() {
 		clearTimeout(waiting);
@@ -78,8 +94,8 @@ export function setupTouchKeyboard(
 		layout();
 	}
 	viewport?.addEventListener('resize', resize);
-	viewport?.addEventListener('scroll', layout);
-	window.addEventListener('resize', layout);
+	viewport?.addEventListener('scroll', () => layout());
+	window.addEventListener('resize', () => layout());
 	kbd.addEventListener('blur', () => {
 		if (!row.hidden) close();
 	});
@@ -106,7 +122,7 @@ export function setupTouchKeyboard(
 		if (!waiting && row.hidden) return;
 		if (next.pageFocused && next.focus) {
 			cancelTap();
-			if (previous?.targetId !== next.focus.targetId) keys.resetComposition();
+			if (previous?.targetId !== next.focus.targetId) keys.resetText();
 			open(next.focus);
 		} else if (previous && !waiting) close();
 	}
@@ -143,7 +159,7 @@ export function setupTouchKeyboard(
 		tap(x: number, y: number) {
 			if (app.readOnly || !desk.w) return;
 			withdraw();
-			keys.resetComposition();
+			keys.resetText();
 			anchor = y / desk.h;
 			if (mode === 'off') return;
 			const hit = state && fieldAt(state, desk, x, y);
