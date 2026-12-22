@@ -42,6 +42,7 @@ export function setupTouchKeyboard(
 		const height = r ? r.h * scale : 0;
 		// On a wide screen the row takes only the side away from the field (index.html),
 		// which may then sit beside it instead of above it.
+		row.style.left = '';
 		const docked = row.offsetWidth < innerWidth;
 		let bottom = rowTop;
 		if (docked) {
@@ -109,7 +110,11 @@ export function setupTouchKeyboard(
 					const { top, bottom, height } = entries.at(-1)!.intersectionRect;
 					if (!row.hidden || !height) return;
 					const box = surface.getBoundingClientRect();
-					shift = keyboardShift(top, bottom, box.top - shift, box.height);
+					// If it doesn't fit, leave it: scrolling the page reaches all of it.
+					shift =
+						box.height > height
+							? 0
+							: keyboardShift(top, bottom, box.top - shift, box.height);
 					surface.style.top = `${shift}px`;
 				},
 				{ threshold: Array.from({ length: 101 }, (_, i) => i / 100) }
