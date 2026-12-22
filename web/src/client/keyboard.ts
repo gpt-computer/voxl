@@ -307,7 +307,8 @@ export function setupKeyboard(
 	surface.addEventListener('touchend', (e) => {
 		if (document.activeElement === kbd) e.preventDefault();
 	});
-	if (!app.inIframe) kbd.focus({ preventScroll: true });
+	// Safari on iPhone shows its keyboard for this focus, before any touch.
+	if (!app.inIframe && !app.isTouch) kbd.focus({ preventScroll: true });
 
 	return { releaseAll, shortcut, focusSoft, blurSoft, resetText };
 }

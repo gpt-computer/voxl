@@ -40,10 +40,11 @@ export function setupTouchKeyboard(
 		// The field or, without a focus report, the most recent tap.
 		const y = box.top - shift + (r ? r.y * scale : anchor * box.height);
 		const height = r ? r.h * scale : 0;
-		if (app.inIframe) {
+		if (app.inIframe && !app.isMac) {
 			// A frame can't see the keyboard, but the browser scrolls the embedding page
-			// to the focused element as it opens. Bring the field down to the key row,
-			// with some of the desktop below it, and put kbd over both.
+			// to the focused element as it opens (Safari on iPhone doesn't). Bring the
+			// field down to the key row, with some of the desktop below it, and put kbd
+			// over both.
 			const rest = box.top - shift + box.height - y - height;
 			const room = bottom - top - height;
 			const below =
