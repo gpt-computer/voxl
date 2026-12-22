@@ -139,7 +139,12 @@
 				bottom: 0;
 				width: 1px;
 				height: 1px;
-				opacity: 0.01;
+				/* Invisible without opacity: Safari doesn't scroll to a see-through element. */
+				color: transparent;
+				caret-color: transparent;
+				background: transparent;
+				outline: none;
+				overflow: hidden;
 				border: 0;
 				padding: 0;
 				resize: none;
@@ -215,6 +220,26 @@
 			#reset-zoom,
 			#copy-btn {
 				padding: 0 10px;
+			}
+			/* Safari on iPhone takes taps up to 17px above its address bar and closes the
+			   keyboard. Keep the keys clear of them. Only iOS supports touch-callout. */
+			@supports (-webkit-touch-callout: none) {
+				@media (max-width: 599px) {
+					#touch-keys:not([hidden]) {
+						padding-bottom: 20px;
+					}
+				}
+			}
+			/* A phone on its side: leave room for the field beside the keys. */
+			@media (min-width: 600px) {
+				#touch-keys:not([hidden]) {
+					right: auto;
+					border-radius: 8px;
+				}
+				#touch-keys button {
+					flex: none;
+					width: 38px;
+				}
 			}
 			#touch-keys button:active,
 			#ctrl-btn[aria-pressed='true'] {

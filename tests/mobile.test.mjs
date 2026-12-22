@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compositionEdit } from '../web/src/client/composition.ts';
+import { textEdit } from '../web/src/client/text-edit.ts';
 import { fieldAt, inputMode, keyboardShift } from '../web/src/client/field.ts';
 
 test('a tap uses screen coordinates even when the video is downscaled', () => {
@@ -38,13 +38,13 @@ test('keyboard pan accounts for a scrolled viewport and leaves visible fields al
 });
 
 test('a composing word is sent incrementally without repeating its final commit', () => {
-	assert.deepEqual(compositionEdit('q', 'qa'), { backspaces: 0, text: 'a' });
-	assert.deepEqual(compositionEdit('qa', 'qa'), { backspaces: 0, text: '' });
-	assert.deepEqual(compositionEdit('a🙂', 'a🙃'), {
+	assert.deepEqual(textEdit('q', 'qa'), { backspaces: 0, text: 'a' });
+	assert.deepEqual(textEdit('qa', 'qa'), { backspaces: 0, text: '' });
+	assert.deepEqual(textEdit('a🙂', 'a🙃'), {
 		backspaces: 1,
 		text: '🙃',
 	});
-	assert.deepEqual(compositionEdit('qa', ''), { backspaces: 2, text: '' });
+	assert.deepEqual(textEdit('qa', ''), { backspaces: 2, text: '' });
 });
 
 test('Copy begins the write during the tap and resolves it with the next update', async (t) => {

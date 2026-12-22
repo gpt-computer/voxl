@@ -4,7 +4,7 @@ import { Bin, cmd } from '../protocol';
 import { el } from './app';
 import type { App } from './app';
 import type { Clipboard } from './clipboard';
-import { compositionEdit } from './composition';
+import { textEdit } from './text-edit';
 
 const NAMED: Record<string, number> = {
 	Backspace: 0xff08,
@@ -31,6 +31,11 @@ const NAMED: Record<string, number> = {
 	' ': 0x20,
 };
 for (let i = 1; i <= 24; i++) NAMED['F' + i] = 0xffbd + i;
+/** Stands for the remote text before the caret, so Backspace always has something to
+ * delete and reports an edit. */
+const SENTINEL = ' ';
+/** Longest text to keep for the phone's keyboard to correct. */
+const MAX_TEXT = 1000;
 const XK_BACKSPACE = 0xff08,
 	XK_RETURN = 0xff0d,
 	XK_DELETE = 0xffff;
@@ -119,7 +124,7 @@ export function setupKeyboard(
 		send(cmd.key(ks, true));
 	}
 	function shortcut(key: string) {
-		resetComposition();
+		resetText();
 		if (key === 'Control')
 			ctrl.setAttribute('aria-pressed', String(!latched()));
 		else if (key === 'Copy') {
@@ -151,6 +156,8 @@ export function setupKeyboard(
 		onInteract();
 		const ks = keysymOf(e);
 		if (!ks) return;
+		// The key goes straight to the desktop, so the kept text no longer matches it.
+		if (soft) resetText();
 		const accel = isMac ? e.metaKey : e.ctrlKey;
 		if (accel && !e.altKey && (e.key === 'v' || e.key === 'V') && !e.repeat) {
 			// Let the browser deliver a paste event to the hidden textarea first, so the
@@ -214,15 +221,19 @@ export function setupKeyboard(
 	// Startup and hardware keyboard focus don't request the on-screen keyboard.
 	let soft = false;
 	function focusSoft() {
-		soft = true;
-		kbd.focus({ preventScroll: true });
+		if (!soft) {
+			soft = true;
+			resetText();
+		}
+		// Embedded, Safari scrolls the page to kbd (touch-keyboard.ts) only if allowed to.
+		kbd.focus({ preventScroll: !app.inIframe });
 		return document.activeElement === kbd;
 	}
 	function blurSoft() {
 		clearCtrl();
-		resetComposition();
 		if (!soft) return;
 		soft = false;
+		resetText();
 		kbd.blur();
 	}
 
@@ -232,33 +243,38 @@ export function setupKeyboard(
 		for (const ch of text)
 			tap(ch === '\n' ? XK_RETURN : charKeysym(ch.codePointAt(0)!));
 	}
-	let composing: string | undefined;
-	function resetComposition() {
-		composing = undefined;
-		kbd.value = '';
+	// Phone keyboards rewrite text they already typed: a composing word on each key, a
+	// whole word when a suggestion is tapped. They work out the edit from what they
+	// believe the field holds, so kbd keeps the text and only its changes are sent.
+	let sent = '';
+	function resetText() {
+		kbd.value = sent = soft ? SENTINEL : '';
 	}
-	function updateComposition(text: string) {
-		if (composing === undefined) return;
-		const edit = compositionEdit(composing, text);
-		for (let i = 0; i < edit.backspaces; i++) tap(XK_BACKSPACE);
-		typeText(edit.text);
-		composing = text;
+	function sendEdit() {
+		const { backspaces, text } = textEdit(sent, kbd.value);
+		sent = kbd.value;
+		const isShortcut = latched();
+		// Ctrl is for the typed key, not for the edits around it.
+		if (!isShortcut || !text)
+			for (let i = 0; i < backspaces; i++) tap(XK_BACKSPACE);
+		typeText(text);
+		if (
+			isShortcut ||
+			text.includes('\n') ||
+			!sent.startsWith(SENTINEL) ||
+			sent.length > MAX_TEXT
+		)
+			resetText();
 	}
-	kbd.addEventListener('compositionstart', () => {
-		composing = '';
-	});
 	kbd.addEventListener('compositionend', (e) => {
-		if (soft) updateComposition(e.data);
-		else if (e.data) typeText(e.data);
-		resetComposition();
+		if (soft) return sendEdit();
+		if (e.data) typeText(e.data);
+		resetText();
 	});
 	kbd.addEventListener('input', (e) => {
+		if (soft) return sendEdit();
 		const ie = e as InputEvent;
-		if (ie.isComposing) {
-			if (soft && ie.inputType === 'insertCompositionText')
-				updateComposition(ie.data ?? '');
-			return;
-		}
+		if (ie.isComposing) return;
 		// On-screen keyboards often deliver text and edits only as input events.
 		if (ie.inputType === 'insertText' && ie.data) typeText(ie.data);
 		else if (ie.inputType === 'deleteContentBackward') tap(XK_BACKSPACE);
@@ -268,7 +284,7 @@ export function setupKeyboard(
 			ie.inputType === 'insertParagraph'
 		)
 			tap(XK_RETURN);
-		kbd.value = '';
+		resetText();
 	});
 	window.addEventListener('blur', releaseAll);
 	// Touch taps and the toolbar opt into the soft keyboard. Swipes never do.
@@ -292,7 +308,8 @@ export function setupKeyboard(
 	surface.addEventListener('touchend', (e) => {
 		if (document.activeElement === kbd) e.preventDefault();
 	});
-	if (!app.inIframe) kbd.focus({ preventScroll: true });
+	// Safari on iPhone shows its keyboard for this focus, before any touch.
+	if (!app.inIframe && !app.isTouch) kbd.focus({ preventScroll: true });
 
-	return { releaseAll, shortcut, focusSoft, blurSoft, resetComposition };
+	return { releaseAll, shortcut, focusSoft, blurSoft, resetText };
 }
