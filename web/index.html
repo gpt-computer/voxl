@@ -221,6 +221,15 @@
 			#copy-btn {
 				padding: 0 10px;
 			}
+			/* Safari on iPhone takes taps up to 17px above its address bar and closes the
+			   keyboard. Keep the keys clear of them. Only iOS supports touch-callout. */
+			@supports (-webkit-touch-callout: none) {
+				@media (max-width: 599px) {
+					#touch-keys:not([hidden]) {
+						padding-bottom: 20px;
+					}
+				}
+			}
 			/* A phone on its side: leave room for the field beside the keys. */
 			@media (min-width: 600px) {
 				#touch-keys:not([hidden]) {
