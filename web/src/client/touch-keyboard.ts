@@ -4,6 +4,9 @@ import { fieldAt, inputMode, keyboardShift } from './field';
 import type { Field, Focus } from './field';
 import type { setupKeyboard } from './keyboard';
 
+/** Pages can drop focus for a moment, as when they redraw a field. Keep the keyboard
+ * open for this long (ms): Safari only reopens it for a tap. */
+const BLUR_GRACE = 300;
 /** Embedded: how much of the desktop below the field to show above the key row (CSS px). */
 const BELOW_FIELD = 40;
 
@@ -25,6 +28,7 @@ export function setupTouchKeyboard(
 	let shift = 0;
 	// Only a tap, never focus from an unrelated script, may open the keyboard.
 	let waiting = 0;
+	let blurTimer = 0;
 	let copyTimer = 0;
 	let keyboardUp = false;
 	let back: CloseWatcher | undefined;
@@ -97,6 +101,7 @@ export function setupTouchKeyboard(
 	}
 	function close() {
 		cancelTap();
+		clearTimeout(blurTimer);
 		back?.destroy();
 		back = undefined;
 		keyboardUp = false;
@@ -143,7 +148,10 @@ export function setupTouchKeyboard(
 		if (!row.hidden) close();
 	});
 	toggle.addEventListener('click', () => open(state?.focus));
-	row.addEventListener('pointerdown', (e) => e.preventDefault());
+	// Keep focus on kbd, or the keyboard closes. Safari on iPhone sometimes sends
+	// mousedown, which moves focus, even when pointerdown was prevented.
+	for (const type of ['pointerdown', 'mousedown'])
+		row.addEventListener(type, (e) => e.preventDefault());
 	row.addEventListener('click', (e) => {
 		const key = (e.target as Element).closest('button')?.dataset.key;
 		if (!key) return;
@@ -167,7 +175,13 @@ export function setupTouchKeyboard(
 			cancelTap();
 			if (previous?.targetId !== next.focus.targetId) keys.resetText();
 			open(next.focus);
-		} else if (previous && !waiting) close();
+		} else if (previous && !waiting) {
+			clearTimeout(blurTimer);
+			blurTimer = window.setTimeout(closeIfBlurred, BLUR_GRACE);
+		}
+	}
+	function closeIfBlurred() {
+		if (state && !waiting && !(state.pageFocused && state.focus)) close();
 	}
 	function update() {
 		if (app.readOnly || !desk.w || document.hidden) {
@@ -212,7 +226,7 @@ export function setupTouchKeyboard(
 			if (!stream || mode === 'always') return;
 			waiting = window.setTimeout(() => {
 				waiting = 0;
-				if (state && !(state.pageFocused && state.focus)) close();
+				closeIfBlurred();
 			}, 1000);
 		},
 		selection() {
