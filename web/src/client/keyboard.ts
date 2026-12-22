@@ -225,7 +225,8 @@ export function setupKeyboard(
 			soft = true;
 			resetText();
 		}
-		kbd.focus({ preventScroll: true });
+		// Embedded, Safari scrolls the page to kbd (touch-keyboard.ts) only if allowed to.
+		kbd.focus({ preventScroll: !app.inIframe });
 		return document.activeElement === kbd;
 	}
 	function blurSoft() {

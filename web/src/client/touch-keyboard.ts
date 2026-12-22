@@ -4,8 +4,7 @@ import { fieldAt, inputMode, keyboardShift } from './field';
 import type { Field, Focus } from './field';
 import type { setupKeyboard } from './keyboard';
 
-/** Embedded: how much of the desktop below the field to show above the key row (CSS px).
- * A phone on its side has no room for any. */
+/** Embedded: how much of the desktop below the field to show above the key row (CSS px). */
 const BELOW_FIELD = 40;
 
 export function setupTouchKeyboard(
@@ -32,28 +31,39 @@ export function setupTouchKeyboard(
 	function layout(field = state?.pageFocused ? state.focus : null) {
 		if (row.hidden) return;
 		const top = viewport?.offsetTop ?? 0;
-		const bottom = top + (viewport?.height ?? innerHeight) - row.offsetHeight;
-		row.style.top = `${bottom}px`;
+		const end = top + (viewport?.height ?? innerHeight);
+		const rowTop = end - row.offsetHeight;
+		row.style.top = `${rowTop}px`;
 		const box = surface.getBoundingClientRect();
 		const r = field?.rect;
 		const scale = box.height / (state?.screen?.h || desk.h);
 		// The field or, without a focus report, the most recent tap.
 		const y = box.top - shift + (r ? r.y * scale : anchor * box.height);
 		const height = r ? r.h * scale : 0;
-		if (app.inIframe && !app.isMac) {
+		// On a wide screen the row takes only the side away from the field (index.html),
+		// which may then sit beside it instead of above it.
+		const docked = row.offsetWidth < innerWidth;
+		let bottom = rowTop;
+		if (docked) {
+			const x = box.left + (r ? r.x * scale : 0);
+			const width = r ? r.w * scale : 0;
+			const onRight = x + width / 2 < innerWidth / 2;
+			const left = onRight ? innerWidth - row.offsetWidth : 0;
+			row.style.left = `${left}px`;
+			const clear = onRight ? x + width <= left : x >= row.offsetWidth;
+			if (r && clear) bottom = end;
+		}
+		if (app.inIframe) {
 			// A frame can't see the keyboard, but the browser scrolls the embedding page
-			// to the focused element as it opens (Safari on iPhone doesn't). Bring the
-			// field down to the key row, with some of the desktop below it, and put kbd
-			// over both.
+			// to the focused element as it opens. Bring the field down to the key row,
+			// with some of the desktop below it, and put kbd over both.
 			const rest = box.top - shift + box.height - y - height;
 			const room = bottom - top - height;
-			const below =
-				screen.width > screen.height
-					? 0
-					: Math.max(0, Math.min(BELOW_FIELD, rest, room));
+			const below = docked ? 0 : Math.max(0, Math.min(BELOW_FIELD, rest, room));
 			shift = bottom - below - height - y;
-			kbd.style.top = `${y + shift}px`;
-			kbd.style.height = `${height + below + row.offsetHeight}px`;
+			const from = Math.min(y + shift, rowTop);
+			kbd.style.top = `${from}px`;
+			kbd.style.height = `${end - from}px`;
 		} else if (box.height > bottom - top)
 			// Too tall to show whole: keep the field above the controls.
 			shift = keyboardShift(top, bottom, y, height);
@@ -68,6 +78,7 @@ export function setupTouchKeyboard(
 			field?.enterKeyHint || (field?.type === 'search' ? 'search' : '');
 		row.hidden = false;
 		tools.hidden = true;
+		visible?.disconnect();
 		// Before focusing: focus is what makes the browser scroll to kbd.
 		layout(field);
 		if (!keys.focusSoft()) close();
@@ -79,12 +90,31 @@ export function setupTouchKeyboard(
 	function close() {
 		cancelTap();
 		keyboardUp = false;
-		row.hidden = true;
-		tools.hidden = false;
-		shift = 0;
-		surface.style.top = '';
+		if (!row.hidden) {
+			row.hidden = true;
+			tools.hidden = false;
+			if (visible) visible.observe(document.documentElement);
+			else {
+				shift = 0;
+				surface.style.top = '';
+			}
+		}
 		keys.blurSoft();
 	}
+	// Embedded: the page stays scrolled after the keyboard closes, so keep the desktop
+	// in the part of the frame that shows.
+	const visible = app.inIframe
+		? new IntersectionObserver(
+				(entries) => {
+					const { top, bottom, height } = entries.at(-1)!.intersectionRect;
+					if (!row.hidden || !height) return;
+					const box = surface.getBoundingClientRect();
+					shift = keyboardShift(top, bottom, box.top - shift, box.height);
+					surface.style.top = `${shift}px`;
+				},
+				{ threshold: Array.from({ length: 101 }, (_, i) => i / 100) }
+			)
+		: undefined;
 	function resize() {
 		if (row.hidden) return;
 		const up =
