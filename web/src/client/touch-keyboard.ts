@@ -118,12 +118,10 @@ export function setupTouchKeyboard(
 				(entries) => {
 					const { top, bottom, height } = entries.at(-1)!.intersectionRect;
 					if (!row.hidden || !height) return;
-					const box = surface.getBoundingClientRect();
+					// Its size without the zoom, so that Reset leaves it in view too.
+					const { offsetTop: y, offsetHeight: h } = surface;
 					// If it doesn't fit, leave it: scrolling the page reaches all of it.
-					shift =
-						box.height > height
-							? 0
-							: keyboardShift(top, bottom, box.top - shift, box.height);
+					shift = h > height ? 0 : keyboardShift(top, bottom, y - shift, h);
 					surface.style.top = `${shift}px`;
 				},
 				{ threshold: Array.from({ length: 101 }, (_, i) => i / 100) }

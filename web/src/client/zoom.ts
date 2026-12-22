@@ -71,6 +71,8 @@ export function createZoom(app: App) {
 		/** Move a zoomed-in view by (dx, dy); returns what it couldn't move (at an edge). */
 		pan(dx: number, dy: number): [number, number] {
 			if (z === 1) return [dx, dy];
+			// The keyboard may have moved the surface since the pinch.
+			measure();
 			const ox = tx,
 				oy = ty;
 			set(z, tx + dx, ty + dy);
