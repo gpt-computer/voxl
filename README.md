@@ -385,8 +385,8 @@ Use the toolbar's keyboard button to type. When the live view supplies remote fi
 information, tapping a text field also opens the keyboard and keeps the field in view.
 Set `?tapKeyboard=off` for manual control or `?tapKeyboard=always` to open it on every
 tap. The row above the keyboard has Esc, Tab, arrows and a Ctrl key for the next key.
-In an iframe, Android's Back hides the keyboard but leaves the row up; its last button
-hides both.
+In an iframe, Android's Back hides the keyboard and a second Back hides the row; the row's
+last button hides both.
 
 The toolbar's trackpad button switches to trackpad mode, which works like a laptop's
 trackpad: one finger moves a cursor from where it is (farther the faster it moves), a

@@ -27,6 +27,7 @@ export function setupTouchKeyboard(
 	let waiting = 0;
 	let copyTimer = 0;
 	let keyboardUp = false;
+	let back: CloseWatcher | undefined;
 
 	function layout(field = state?.pageFocused ? state.focus : null) {
 		if (row.hidden) return;
@@ -80,6 +81,12 @@ export function setupTouchKeyboard(
 		row.hidden = false;
 		tools.hidden = true;
 		visible?.disconnect();
+		// A frame isn't told that Android's Back hid the keyboard. Take the next Back to
+		// close the row, or it would leave the page.
+		if (app.inIframe && !back && 'CloseWatcher' in window) {
+			back = new CloseWatcher();
+			back.addEventListener('close', close);
+		}
 		// Before focusing: focus is what makes the browser scroll to kbd.
 		layout(field);
 		if (!keys.focusSoft()) close();
@@ -90,6 +97,8 @@ export function setupTouchKeyboard(
 	}
 	function close() {
 		cancelTap();
+		back?.destroy();
+		back = undefined;
 		keyboardUp = false;
 		if (!row.hidden) {
 			row.hidden = true;
