@@ -147,41 +147,43 @@ Start Xvfb with `-shmem` for zero-copy capture, and use the patched Xvfb
 for smooth scrolling. voxl accepts selkies' command-line flags; other selkies flags are ignored.
 `voxl --help` lists every flag with its default, and `voxl --version` prints the version.
 
-| Flag                                                           | Default                            |                                                                                                                   |
-| -------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--addr`, `--port`                                             | `0.0.0.0`, `6901`                  | listen address                                                                                                    |
-| `--title`                                                      | `Voxl Computer Stream`             | the page's title: the browser tab, and the app's name if a viewer installs it                                     |
-| `--favicon`                                                    | voxl's icon                        | the tab's icon: an `.ico`, `.png`, `.gif`, `.webp` or `.svg` file                                                 |
-| `--enable-basic-auth`                                          | `true`                             | ask for a password (see [Login](#login)); `false` serves without one                                              |
-| `--basic-auth-password`                                        | `VOXL_PASSWORD`, else made up      | the password                                                                                                      |
-| `--basic-auth-user`                                            | any                                | the user name a browser's sign-in has to give                                                                     |
-| `--framerate`                                                  | `60`                               | max frames per second (`60-60` style ranges accepted)                                                             |
-| `--preset`                                                     | `ultrafast`                        | x264 preset                                                                                                       |
-| `--encoder-threads`                                            | `min(4, ncpu/4)`                   | x264 sliced threads                                                                                               |
-| `--crf`                                                        | `24`                               | base quality                                                                                                      |
-| `--max-kbps` / `--video-bitrate`                               | `30000`                            | adaptive bitrate ceiling                                                                                          |
-| `--min-kbps`                                                   | `2000`                             | adaptive bitrate floor                                                                                            |
-| `--paintover-crf`, `--paintover-burst`, `--paintover-delay-ms` | `16`, `3`, `150`                   | sharpening when the screen goes still                                                                             |
-| `--enable-clipboard`                                           | `true`                             | `true`, `in`, `out` or `false`                                                                                    |
-| `--audio-enabled`, `--audio-device-name`, `--audio-bitrate`    | `true`, `output.monitor`, `128000` | desktop audio                                                                                                     |
-| `--enable-resize`, `--resize-scale`                            | `false`, `1.5`                     | desktop follows the viewer's window; desktop pixels per CSS pixel                                                 |
-| `--microphone-enabled`, `--microphone-fifo`                    | `false`, `/tmp/voxl-mic.fifo`      | browser microphone into the FIFO a PulseAudio pipe source reads                                                   |
-| `--round-corners`                                              | `0` (off)                          | corner radius in pixels for top-level windows                                                                     |
-| `--round-windows`                                              | none                               | `title:radius,...` rounds windows with that title, docks included                                                 |
-| `--adaptive-threads`                                           | `false`                            | encode on one thread, fanning out only under sustained heavy motion                                               |
-| `--stripes`                                                    | `1`                                | encode the screen as N independent horizontal streams (experimental)                                              |
-| `--scroll-px-per-notch`                                        | `180`                              | desktop pixels one wheel notch scrolls (calibrates smooth scrolling)                                              |
-| `--file-transfers`                                             | `upload,download`                  | `upload`, `download`, both, or `none`                                                                             |
-| `--read-only`                                                  | `false`                            | viewers only watch: input, clipboard writes, the microphone, uploads and resizing (`--enable-resize`) are refused |
-| `--allowed-hosts`                                              | none                               | host names to answer for besides IP addresses and `localhost` (`.example.com` covers subdomains, `*` any)         |
-| `--allowed-origins`                                            | none                               | other sites whose pages may connect, such as a page that embeds voxl's client (`*` any site)                      |
-| `--tls`                                                        | `false`                            | serve HTTPS with a self-signed certificate, made on first start and reused (see [HTTPS](#https))                  |
-| `--tls-cert`, `--tls-key`                                      | none                               | serve HTTPS with this PEM certificate chain and key                                                               |
-| `--files-root`                                                 | `$HOME`                            | folder the Files panel can see; nothing outside it is reachable                                                   |
-| `--upload-dir`                                                 | `Downloads`                        | folder (under the root) the panel opens and uploads into; created on first upload                                 |
-| `--max-upload-mb`                                              | `0` (no limit)                     | largest accepted upload                                                                                           |
-| `--max-record-seconds`                                         | `300`                              | longest recording (`/record`)                                                                                     |
-| `--convert-threads`, `--coalesce-us`                           | `4`, `0`                           | tuning                                                                                                            |
+| Flag                                                           | Default                            |                                                                                                                                                        |
+| -------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--addr`, `--port`                                             | `0.0.0.0`, `6901`                  | listen address                                                                                                                                         |
+| `--title`                                                      | `Voxl Computer Stream`             | the page's title: the browser tab, and the app's name if a viewer installs it                                                                          |
+| `--favicon`                                                    | voxl's icon                        | the tab's icon: an `.ico`, `.png`, `.gif`, `.webp` or `.svg` file                                                                                      |
+| `--enable-basic-auth`                                          | `true`                             | ask for a password (see [Login](#login)); `false` serves without one                                                                                   |
+| `--basic-auth-password`                                        | `VOXL_PASSWORD`, else made up      | the password                                                                                                                                           |
+| `--basic-auth-user`                                            | any                                | the user name a browser's sign-in has to give                                                                                                          |
+| `--framerate`                                                  | `60`                               | max frames per second (`60-60` style ranges accepted)                                                                                                  |
+| `--preset`                                                     | `ultrafast`                        | x264 preset                                                                                                                                            |
+| `--encoder-threads`                                            | `min(4, ncpu/4)`                   | x264 sliced threads                                                                                                                                    |
+| `--crf`                                                        | `24`                               | base quality                                                                                                                                           |
+| `--max-kbps` / `--video-bitrate`                               | `30000`                            | adaptive bitrate ceiling                                                                                                                               |
+| `--min-kbps`                                                   | `2000`                             | adaptive bitrate floor                                                                                                                                 |
+| `--paintover-crf`, `--paintover-burst`, `--paintover-delay-ms` | `16`, `3`, `150`                   | sharpening when the screen goes still                                                                                                                  |
+| `--enable-clipboard`                                           | `true`                             | `true`, `in`, `out` or `false`                                                                                                                         |
+| `--audio-enabled`, `--audio-device-name`, `--audio-bitrate`    | `true`, `output.monitor`, `128000` | desktop audio                                                                                                                                          |
+| `--enable-resize`, `--resize-scale`                            | `false`, `1.5`                     | desktop follows the viewer's window; desktop pixels per CSS pixel                                                                                      |
+| `--microphone-enabled`, `--microphone-fifo`                    | `false`, `/tmp/voxl-mic.fifo`      | browser microphone into the FIFO a PulseAudio pipe source reads                                                                                        |
+| `--round-corners`                                              | `0` (off)                          | corner radius in pixels for top-level windows                                                                                                          |
+| `--round-windows`                                              | none                               | `title:radius,...` rounds windows with that title, docks included                                                                                      |
+| `--adaptive-threads`                                           | `false`                            | encode on one thread, fanning out only under sustained heavy motion                                                                                    |
+| `--stripes`                                                    | `1`                                | encode the screen as N independent horizontal streams (experimental)                                                                                   |
+| `--scroll-px-per-notch`                                        | `180`                              | desktop pixels one wheel notch scrolls (calibrates smooth scrolling)                                                                                   |
+| `--scroll-socket`                                              | none                               | X11: scroll smoothly through an [xf86-input-neko](https://github.com/m1k1o/neko) driver's socket; use `--scroll-px-per-notch=120` with it for Chromium |
+| `--file-transfers`                                             | `upload,download`                  | `upload`, `download`, both, or `none`                                                                                                                  |
+| `--read-only`                                                  | `false`                            | viewers only watch: input, clipboard writes, the microphone, uploads and resizing (`--enable-resize`) are refused                                      |
+| `--control-password`                                           | `$VOXL_CONTROL_PASSWORD`           | only viewers whose socket URL has `?password=` this drive; the rest watch, as with `--read-only`                                                       |
+| `--allowed-hosts`                                              | none                               | host names to answer for besides IP addresses and `localhost` (`.example.com` covers subdomains, `*` any)                                              |
+| `--allowed-origins`                                            | none                               | other sites whose pages may connect, such as a page that embeds voxl's client (`*` any site)                                                           |
+| `--tls`                                                        | `false`                            | serve HTTPS with a self-signed certificate, made on first start and reused (see [HTTPS](#https))                                                       |
+| `--tls-cert`, `--tls-key`                                      | none                               | serve HTTPS with this PEM certificate chain and key                                                                                                    |
+| `--files-root`                                                 | `$HOME`                            | folder the Files panel can see; nothing outside it is reachable                                                                                        |
+| `--upload-dir`                                                 | `Downloads`                        | folder (under the root) the panel opens and uploads into; created on first upload                                                                      |
+| `--max-upload-mb`                                              | `0` (no limit)                     | largest accepted upload                                                                                                                                |
+| `--max-record-seconds`                                         | `300`                              | longest recording (`/record`)                                                                                                                          |
+| `--convert-threads`, `--coalesce-us`                           | `4`, `0`                           | tuning                                                                                                                                                 |
 
 ### Dropping files into the desktop
 
@@ -236,8 +238,10 @@ curl -u ":$VOXL_PASSWORD" -o clip.mp4 -X POST "localhost:6901/record/stop?id=$id
 ```
 
 A recording is the H.264 voxl already sends to viewers, saved as MP4 without encoding
-it again, so it costs no extra CPU. It doesn't include the cursor (viewers draw it), and
-a resize ends it.
+it again, plus the desktop audio as Opus when audio is on. Audio is on by default, as it
+is for a viewer of the live stream; `audio=0` leaves it out, and `--audio-enabled=false`
+turns it off for the whole server. `/record/start` replies with whether its recording
+includes audio. It doesn't include the cursor (viewers draw it), and a resize ends it.
 
 `/wait` returns when the screen settles or changes, so an agent doesn't have to sleep
 after every action and hope it was long enough:
@@ -396,9 +400,18 @@ localhost:
 | Safari 16.4+ and any browser on iPhone or iPad (sound needs Safari 26) | Yes   |
 | Firefox for Android                                                    | No    |
 
-Phones and tablets get touch input (tap to click, drag, long press to right click, pinch
-to zoom, two fingers to move around a zoomed-in view and scroll) and an on-screen
-keyboard.
+Phones and tablets get touch input (tap to click, swipe to scroll, long press to right
+click, long press then move to drag or select, pinch to zoom) and an on-screen keyboard.
+Tap Reset to fit the desktop again after zooming. Copy sends the remote copy shortcut
+after a selection. Clipboard transfer depends on browser permissions.
+
+Use the toolbar's keyboard button to type. When the live view supplies remote field
+information, tapping a text field also opens the keyboard and keeps the field in view.
+Set `?tapKeyboard=off` for manual control or `?tapKeyboard=always` to open it on every
+tap. The row above the keyboard has Esc, Tab, arrows and a Ctrl key for the next key.
+In an iframe, Android's Back hides the keyboard and a second Back hides the row; the row's
+last button hides both.
+
 The toolbar's trackpad button switches to trackpad mode, which works like a laptop's
 trackpad: one finger moves a cursor from where it is (farther the faster it moves), a
 tap clicks and a two-finger tap right clicks where the cursor is, and press and hold,

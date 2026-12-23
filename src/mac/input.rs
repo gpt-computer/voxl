@@ -459,6 +459,7 @@ pub fn spawn(
     _display: Option<String>,
     clipboard: Option<super::desktop::ClipboardHandle>,
     _px_per_notch: f64,
+    _scroll_socket: Option<&str>,
 ) -> Result<mpsc::Sender<InputEvent>, String> {
     let src = unsafe { CGEventSourceCreate(kCGEventSourceStateHIDSystemState) };
     if src.is_null() {
