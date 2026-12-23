@@ -1,8 +1,10 @@
 // Keyboard, IME and paste input. Keys are sent as X keysyms; the server maps them to
 // keycodes, so the browser's layout decides what each key types.
 import { Bin, cmd } from '../protocol';
+import { el } from './app';
 import type { App } from './app';
 import type { Clipboard } from './clipboard';
+import { textEdit } from './text-edit';
 
 const NAMED: Record<string, number> = {
 	Backspace: 0xff08,
@@ -29,6 +31,11 @@ const NAMED: Record<string, number> = {
 	' ': 0x20,
 };
 for (let i = 1; i <= 24; i++) NAMED['F' + i] = 0xffbd + i;
+/** Stands for the remote text before the caret, so Backspace always has something to
+ * delete and reports an edit. */
+const SENTINEL = ' ';
+/** Longest text to keep for the phone's keyboard to correct. */
+const MAX_TEXT = 1000;
 const XK_BACKSPACE = 0xff08,
 	XK_RETURN = 0xff0d,
 	XK_DELETE = 0xffff;
@@ -131,14 +138,32 @@ export function setupKeyboard(
 		tap: boolean;
 		timer: ReturnType<typeof setTimeout>;
 	} | null = null;
-	const press = (code: string, ks: number) => {
-		down.set(code, ks);
-		send(cmd.key(ks, true));
-	};
-	const tap = (ks: number) => {
+	const ctrl = el('ctrl-btn');
+	const latched = () => ctrl.getAttribute('aria-pressed') === 'true';
+	const clearCtrl = () => ctrl.setAttribute('aria-pressed', 'false');
+	const tap = (ks: number, modifier = latched() ? XK_CONTROL_L : 0) => {
+		if (modifier) send(cmd.key(modifier, true));
 		send(cmd.key(ks, true));
 		send(cmd.key(ks, false));
+		if (modifier) {
+			send(cmd.key(modifier, false));
+			clearCtrl();
+		}
 	};
+	function press(code: string, ks: number) {
+		if (latched()) return tap(ks);
+		down.set(code, ks);
+		send(cmd.key(ks, true));
+	}
+	function shortcut(key: string) {
+		resetText();
+		if (key === 'Control')
+			ctrl.setAttribute('aria-pressed', String(!latched()));
+		else if (key === 'Copy') {
+			void clipboard.prepareCopy();
+			tap(0x63, app.remoteMac ? XK_SUPER_L : XK_CONTROL_L);
+		} else if (NAMED[key]) tap(NAMED[key]);
+	}
 	function release(code: string) {
 		const ks = down.get(code);
 		if (ks === undefined) return;
@@ -147,6 +172,7 @@ export function setupKeyboard(
 	}
 	function releaseAll() {
 		down.clear();
+		clearCtrl();
 		send(cmd.releaseAll);
 	}
 	function flushPaste() {
@@ -163,6 +189,8 @@ export function setupKeyboard(
 		onInteract();
 		const ks = keysymOf(e);
 		if (!ks) return;
+		// The key goes straight to the desktop, so the kept text no longer matches it.
+		if (soft) resetText();
 		const accel = isMac ? e.metaKey : e.ctrlKey;
 		// macOS sends no keyup for a key released while Command is held, so the desktop
 		// would see it held until Command goes up and auto-repeat it (Command+V held for
@@ -253,17 +281,61 @@ export function setupKeyboard(
 			.finally(flushPaste);
 	});
 
+	// Startup and hardware keyboard focus don't request the on-screen keyboard.
+	let soft = false;
+	function focusSoft() {
+		if (!soft) {
+			soft = true;
+			resetText();
+		}
+		// Embedded, Safari scrolls the page to kbd (touch-keyboard.ts) only if allowed to.
+		kbd.focus({ preventScroll: !app.inIframe });
+		return document.activeElement === kbd;
+	}
+	function blurSoft() {
+		clearCtrl();
+		if (!soft) return;
+		soft = false;
+		resetText();
+		kbd.blur();
+	}
+
 	// Text that arrives without usable keydowns (IME, dead-key composition, mobile
 	// keyboards, insertText) is typed as individual keysyms.
 	function typeText(text: string) {
 		for (const ch of text)
 			tap(ch === '\n' ? XK_RETURN : charKeysym(ch.codePointAt(0)!));
 	}
+	// Phone keyboards rewrite text they already typed: a composing word on each key, a
+	// whole word when a suggestion is tapped. They work out the edit from what they
+	// believe the field holds, so kbd keeps the text and only its changes are sent.
+	let sent = '';
+	function resetText() {
+		kbd.value = sent = soft ? SENTINEL : '';
+	}
+	function sendEdit() {
+		const { backspaces, text } = textEdit(sent, kbd.value);
+		sent = kbd.value;
+		const isShortcut = latched();
+		// Ctrl is for the typed key, not for the edits around it.
+		if (!isShortcut || !text)
+			for (let i = 0; i < backspaces; i++) tap(XK_BACKSPACE);
+		typeText(text);
+		if (
+			isShortcut ||
+			text.includes('\n') ||
+			!sent.startsWith(SENTINEL) ||
+			sent.length > MAX_TEXT
+		)
+			resetText();
+	}
 	kbd.addEventListener('compositionend', (e) => {
+		if (soft) return sendEdit();
 		if (e.data) typeText(e.data);
-		kbd.value = '';
+		resetText();
 	});
 	kbd.addEventListener('input', (e) => {
+		if (soft) return sendEdit();
 		const ie = e as InputEvent;
 		if (ie.isComposing) return;
 		// On-screen keyboards often deliver text and edits only as input events.
@@ -275,24 +347,32 @@ export function setupKeyboard(
 			ie.inputType === 'insertParagraph'
 		)
 			tap(XK_RETURN);
-		kbd.value = '';
+		resetText();
 	});
 	window.addEventListener('blur', releaseAll);
-	// A finger on the desktop must not raise the on-screen keyboard: only the toolbar's
-	// keyboard button does (it sets kbd.dataset.soft). Mice and pens still focus it.
+	// Touch taps and the toolbar opt into the soft keyboard. Swipes never do.
 	let lastTouch = false;
 	surface.addEventListener(
 		'pointerdown',
 		(e) => {
 			lastTouch = e.pointerType === 'touch';
+			// Android can open the keyboard on the first swipe if startup focused kbd.
+			if (lastTouch && document.activeElement === kbd && !soft)
+				surface.focus({ preventScroll: true });
 		},
 		{ capture: true }
 	);
 	surface.addEventListener('focus', () => {
-		if (lastTouch && !kbd.dataset.soft) return;
+		if (lastTouch && !soft) return;
 		kbd.focus({ preventScroll: true });
 	});
-	if (!app.inIframe) kbd.focus({ preventScroll: true });
+	// While it's up, a tap on the desktop must not take focus from kbd, or the keyboard
+	// would close and reopen. The taps still arrive as pointer events.
+	surface.addEventListener('touchend', (e) => {
+		if (document.activeElement === kbd) e.preventDefault();
+	});
+	// Safari on iPhone shows its keyboard for this focus, before any touch.
+	if (!app.inIframe && !app.isTouch) kbd.focus({ preventScroll: true });
 
-	return { releaseAll };
+	return { releaseAll, shortcut, focusSoft, blurSoft, resetText };
 }

@@ -123,7 +123,8 @@ pub(crate) struct Handoff {
 }
 
 fn allowed(s: &AppState, headers: &HeaderMap) -> bool {
-    !s.read_only && s.files.upload && headers.contains_key(UPLOAD_HEADER)
+    // files.upload is off under --read-only.
+    s.files.upload && headers.contains_key(UPLOAD_HEADER)
 }
 
 pub(crate) async fn start(
